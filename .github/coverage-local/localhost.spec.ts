@@ -121,3 +121,29 @@ test.afterEach(async({page})=>{
   const counters=await page.evaluate(()=>(globalThis as any).__coverage__);
   if(counters) writeFileSync(join(process.env.KATA_COVERAGE_DIR!,'browser-'+randomUUID()+'.json'),JSON.stringify(counters));
 });
+
+test("camera drag redirects movement while hover leaves the heading unchanged", async ({page}) => {
+  await page.goto("/src/index.dev.html");
+  const shell=page.locator(".game-shell");
+  const canvas=page.getByTestId("game-canvas");
+  const position=async()=>({x:Number(await shell.getAttribute("data-player-x")),z:Number(await shell.getAttribute("data-player-z"))});
+  await expect(shell).toHaveAttribute("data-rapier","ready");
+  await canvas.dispatchEvent("pointermove",{buttons:0,movementX:196});
+
+  const start=await position();
+  await page.keyboard.down("ArrowDown");
+  await expect.poll(async()=>(await position()).z).toBeGreaterThan(start.z+0.2);
+  await page.keyboard.up("ArrowDown");
+  expect((await position()).x).toBeGreaterThan(start.x+0.1);
+
+  await canvas.dispatchEvent("pointermove",{buttons:1,movementX:196});
+  let before=await position();
+  await page.keyboard.down("ArrowLeft");
+  await expect.poll(async()=>(await position()).x).toBeLessThan(before.x-0.2);
+  await page.keyboard.up("ArrowLeft");
+  expect(Math.abs((await position()).z-before.z)).toBeLessThan(0.12);
+  before=await position();
+  await page.keyboard.down("ArrowRight");
+  await expect.poll(async()=>(await position()).x).toBeGreaterThan(before.x+0.2);
+  await page.keyboard.up("ArrowRight");
+});
